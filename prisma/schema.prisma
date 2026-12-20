@@ -7,238 +7,483 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum StockCategory {
-  produk
-  consumable
-}
+// ==========================================
+// 1. AUTHENTICATION & RBAC
+// ==========================================
 
-enum StockType {
-  stock
-  non_stock
-}
-
-enum StockUnit {
-  pcs
-  box
-  pack
-  kg
-  liter
-}
-
-enum MovementType {
-  in
-  out
-}
-
-enum ReferenceType {
-  pembelian
-  transaksi
-  adjustment
-  retur
-  rusak
-  lainnya
-}
-
-enum TransaksiStatus {
-  pending
-  completed
-  cancelled
-  refunded
-}
-
-enum PembelianStatus {
-  ordered
-  received
-  cancelled
-}
-
-enum ShiftStatus {
-  open
-  closed
-}
-
-model Shift {
+model User {
   id           Int       @id @default(autoincrement())
-  shiftDate    String    @map("shift_date")
-  shiftNumber  Int       @map("shift_number")
-  shiftName    String?   @map("shift_name")
-  openedAt     String?   @map("opened_at")
-  openedBy     String?   @map("opened_by")
-  closedAt     String?   @map("closed_at")
-  closedBy     String?   @map("closed_by")
-  cashTotal    Int       @default(0) @map("cash_total")
-  qrisTotal    Int       @default(0) @map("qris_total")
-  transferTotal Int      @default(0) @map("transfer_total")
-  status       ShiftStatus @default(open)
-  createdAt    DateTime  @default(now()) @map("created_at")
-  updatedAt    DateTime  @updatedAt @map("updated_at")
-
-  transaksi Transaksi[]
-
-  @@index([shiftDate, status])
-  @@unique([shiftDate, shiftNumber])
-  @@map("shifts")
-}
-
-model ShiftAudit {
-  id        Int      @id @default(autoincrement())
-  shiftId   Int      @map("shift_id")
-  action    String
-  reason    String?
-  actor     String
-  createdAt DateTime @default(now()) @map("created_at")
-
-  @@index([shiftId])
-  @@map("shift_audit")
-}
-
-model Stock {
-  id           Int       @id @default(autoincrement())
-  name         String    @unique
-  category     StockCategory
-  type         StockType
-  unit         StockUnit @default(pcs)
-  currentQty   Int       @default(0) @map("current_qty")
-  initialQty   Int       @default(0) @map("initial_qty")
-  minQty       Int       @default(0) @map("min_qty")
-  hargaBeli    Int       @default(0) @map("harga_beli")
-  hargaJual    Int       @default(0) @map("harga_jual")
+  username     String    @unique
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  fullName     String    @map("full_name")
   isActive     Boolean   @default(true) @map("is_active")
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
 
-  stockMovement     StockMovement[]
-  transaksiItems    TransaksiItem[]
-  pembelianItems    PembelianItem[]
-  hargaStocks       HargaStock[]
+  userRoles    UserRole[]
+  auditLogs    AuditLog[]
+  payments     Payment[]
+  folios       Folio[]
 
-  @@index([category, type])
-  @@index([isActive])
-  @@map("stock")
+  @@map("users")
 }
 
-model StockMovement {
-  id            Int          @id @default(autoincrement())
-  stockId       Int          @map("stock_id")
-  movementType  MovementType @map("movement_type")
-  quantity      Int
-  referenceType ReferenceType @map("reference_type")
-  referenceId   Int?         @map("reference_id")
-  referenceNote String?      @map("reference_note")
-  unitCost      Int          @default(0) @map("unit_cost")
-  totalCost     Int          @default(0) @map("total_cost")
-  waktu         DateTime     @default(now())
-  createdBy     String       @default("system") @map("created_by")
+model Role {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
 
-  stock Stock @relation(fields: [stockId], references: [id], onDelete: Restrict)
+  userRoles       UserRole[]
+  rolePermissions RolePermission[]
 
-  @@index([stockId])
-  @@index([waktu])
-  @@index([referenceType, referenceId])
-  @@map("stock_movement")
+  @@map("roles")
 }
 
-model Transaksi {
-  id        Int            @id @default(autoincrement())
-  invoiceId String         @unique @map("invoice_id")
-  customer  String
-  waktu     String         // Keep as String to match existing format (YYYY-MM-DD HH:MM:SS)
-  phone     String         // Payment method: Cash, QRIS, Transfer
-  address   String         // Location
-  total     Int
-  photo     String?
-  status    TransaksiStatus @default(completed)
-  shiftId   Int?           @map("shift_id")
-  createdAt DateTime       @default(now()) @map("created_at")
-  updatedAt DateTime       @updatedAt @map("updated_at")
+model Permission {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
 
-  items     TransaksiItem[]
-  shift     Shift?         @relation(fields: [shiftId], references: [id], onDelete: SetNull)
+  rolePermissions RolePermission[]
 
-  @@index([waktu])
+  @@map("permissions")
+}
+
+model UserRole {
+  id     Int @id @default(autoincrement())
+  userId Int @map("user_id")
+  RoleId Int @map("role_id")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [RoleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, RoleId])
+  @@map("user_roles")
+}
+
+model RolePermission {
+  id           Int @id @default(autoincrement())
+  RoleId       Int @map("role_id")
+  permissionId Int @map("permission_id")
+
+  role       Role       @relation(fields: [RoleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([RoleId, permissionId])
+  @@map("role_permissions")
+}
+
+// ==========================================
+// 2. HOTEL CONFIGURATION
+// ==========================================
+
+model HotelSetting {
+  id             Int      @id @default(autoincrement())
+  key            String   @unique
+  value          String
+  description    String?
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("hotel_settings")
+}
+
+// ==========================================
+// 3. GUEST MANAGEMENT
+// ==========================================
+
+model Guest {
+  id            Int      @id @default(autoincrement())
+  fullName      String   @map("full_name")
+  email         String?
+  phone         String
+  idType        String?  @map("id_type") // e.g. KTP, Passport
+  idNumber      String?  @map("id_number")
+  address       String?
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  reservations  Reservation[]
+  stays         Stay[]
+
+  @@index([phone])
+  @@index([email])
+  @@map("guests")
+}
+
+// ==========================================
+// 4. ROOM & RATE MANAGEMENT
+// ==========================================
+
+enum OperationalStatus {
+  ACTIVE
+  MAINTENANCE
+  INACTIVE
+}
+
+enum HousekeepingStatus {
+  CLEAN
+  DIRTY
+  CLEANING
+  INSPECTION
+}
+
+model RoomType {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  description String?
+  capacity    Int      @default(2)
+  baseRate    Decimal  @db.Decimal(12, 2) @map("base_rate")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  rooms       Room[]
+  roomRates   RoomRate[]
+
+  @@map("room_types")
+}
+
+model Room {
+  id                 Int                @id @default(autoincrement())
+  roomNumber         String             @unique @map("room_number")
+  floor              String?
+  roomTypeId         Int                @map("room_type_id")
+  operationalStatus  OperationalStatus  @default(ACTIVE) @map("operational_status")
+  housekeepingStatus HousekeepingStatus @default(CLEAN) @map("housekeeping_status")
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+
+  roomType           RoomType           @relation(fields: [roomTypeId], references: [id], onDelete: Restrict)
+  roomAssignments    RoomAssignment[]
+  housekeepingTasks  HousekeepingTask[]
+
+  @@index([roomTypeId])
+  @@index([operationalStatus, housekeepingStatus])
+  @@map("rooms")
+}
+
+model RoomRate {
+  id          Int      @id @default(autoincrement())
+  roomTypeId  Int      @map("room_type_id")
+  rateName    String   @map("rate_name") // e.g. Standard, Weekend, Season
+  price       Decimal  @db.Decimal(12, 2)
+  startDate   DateTime? @map("start_date") @db.Date
+  endDate     DateTime? @map("end_date") @db.Date
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  roomType    RoomType @relation(fields: [roomTypeId], references: [id], onDelete: Cascade)
+
+  @@map("room_rates")
+}
+
+// ==========================================
+// 5. RESERVATION MANAGEMENT
+// ==========================================
+
+enum ReservationStatus {
+  PENDING
+  CONFIRMED
+  CHECKED_IN
+  CHECKED_OUT
+  CANCELLED
+  NO_SHOW
+}
+
+model Reservation {
+  id              Int               @id @default(autoincrement())
+  code            String            @unique
+  guestId         Int               @map("guest_id")
+  checkInDate     DateTime          @map("check_in_date") @db.Date
+  checkOutDate    DateTime          @map("check_out_date") @db.Date
+  status          ReservationStatus @default(PENDING)
+  source          String            @default("walk-in") // walk-in, website
+  totalAmount     Decimal           @db.Decimal(12, 2) @map("total_amount")
+  notes           String?
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+
+  guest           Guest             @relation(fields: [guestId], references: [id], onDelete: Restrict)
+  reservationRooms ReservationRoom[]
+  stays           Stay[]
+
+  @@index([code])
+  @@index([checkInDate, checkOutDate])
   @@index([status])
-  @@index([shiftId])
-  @@map("transaksi")
+  @@map("reservations")
 }
 
-model TransaksiItem {
-  id         Int       @id @default(autoincrement())
-  transaksiId Int      @map("transaksi_id")
-  stockId    Int?      @map("stock_id")
-  itemName   String    @map("item_name")
-  category   StockCategory
-  type       StockType
-  qty        Int
-  unitPrice  Int       @map("unit_price")
-  subtotal   Int
+model ReservationRoom {
+  id            Int      @id @default(autoincrement())
+  reservationId Int      @map("reservation_id")
+  roomTypeId    Int      @map("room_type_id")
+  quantity      Int      @default(1)
+  nightlyRate   Decimal  @db.Decimal(12, 2) @map("nightly_rate") // Snapshot rate
 
-  transaksi Transaksi @relation(fields: [transaksiId], references: [id], onDelete: Cascade)
-  stock     Stock?    @relation(fields: [stockId], references: [id], onDelete: Restrict)
+  reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
 
-  @@index([transaksiId])
-  @@index([stockId])
-  @@map("transaksi_items")
+  @@map("reservation_rooms")
 }
 
-model Pembelian {
-  id        Int            @id @default(autoincrement())
-  invoiceId String         @unique @map("invoice_id")
-  supplier  String
-  waktu     String
-  total     Int
-  status    PembelianStatus @default(received)
-  note      String?
-  createdAt DateTime       @default(now()) @map("created_at")
-  updatedAt DateTime       @updatedAt @map("updated_at")
+// ==========================================
+// 6. FRONT OFFICE & STAY MANAGEMENT
+// ==========================================
 
-  items PembelianItem[]
+model Stay {
+  id            Int      @id @default(autoincrement())
+  reservationId Int?     @map("reservation_id")
+  guestId       Int      @map("guest_id")
+  checkInTime   DateTime @default(now()) @map("check_in_time")
+  checkOutTime  DateTime? @map("check_out_time")
+  status        String   @default("checked_in") // checked_in, checked_out
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
 
-  @@index([invoiceId])
-  @@index([waktu])
-  @@map("pembelian")
+  reservation   Reservation? @relation(fields: [reservationId], references: [id], onDelete: SetNull)
+  guest         Guest        @relation(fields: [guestId], references: [id], onDelete: Restrict)
+  roomAssignments RoomAssignment[]
+  folio         Folio?
+
+  @@map("stays")
 }
 
-model PembelianItem {
-  id          Int    @id @default(autoincrement())
-  pembelianId Int    @map("pembelian_id")
-  stockId     Int    @map("stock_id")
-  itemName    String @map("item_name")
-  qty         Int
-  unitCost    Int    @map("unit_cost")
-  subtotal    Int
-
-  pembelian Pembelian @relation(fields: [pembelianId], references: [id], onDelete: Cascade)
-  stock     Stock     @relation(fields: [stockId], references: [id], onDelete: Restrict)
-
-  @@map("pembelian_items")
-}
-
-model Harga {
+model RoomAssignment {
   id        Int      @id @default(autoincrement())
-  nama      String   @unique
-  harga     Int
-  satuan    String   @default("pcs")
-  isi       Int      @default(1)
-  tipe      String   @default("stock")
-  category  String   @default("produk")
-  isActive  Boolean  @default(true) @map("is_active")
+  stayId    Int      @map("stay_id")
+  roomId    Int      @map("room_id")
+  assignedAt DateTime @default(now()) @map("assigned_at")
+  releasedAt DateTime? @map("released_at")
+
+  stay      Stay     @relation(fields: [stayId], references: [id], onDelete: Cascade)
+  room      Room     @relation(fields: [roomId], references: [id], onDelete: Restrict)
+
+  @@map("room_assignments")
+}
+
+// ==========================================
+// 7. GUEST FOLIO & BILLING
+// ==========================================
+
+model Folio {
+  id        Int      @id @default(autoincrement())
+  stayId    Int      @unique @map("stay_id")
+  userId    Int?     @map("cashier_id")
+  status    String   @default("open") // open, closed
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  hargaStocks HargaStock[]
+  stay      Stay       @relation(fields: [stayId], references: [id], onDelete: Cascade)
+  cashier   User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+  items     FolioItem[]
+  payments  PaymentAllocation[]
+  invoices  Invoice[]
 
-  @@map("harga")
+  @@map("folios")
 }
 
-model HargaStock {
-  id       Int    @id @default(autoincrement())
-  hargaId  Int    @map("harga_id")
-  stockId  Int    @map("stock_id")
-  qty      Int
+model FolioItem {
+  id          Int      @id @default(autoincrement())
+  folioId     Int      @map("folio_id")
+  category    String   // ROOM, RESTAURANT, LAUNDRY, TAX, SERVICE, OTHER
+  description String
+  quantity    Int      @default(1)
+  unitPrice   Decimal  @db.Decimal(12, 2) @map("unit_price")
+  amount      Decimal  @db.Decimal(12, 2)
+  isVoid      Boolean  @default(false) @map("is_void")
+  voidReason  String?  @map("void_reason")
+  createdAt   DateTime @default(now()) @map("created_at")
 
-  harga Harga @relation(fields: [hargaId], references: [id], onDelete: Cascade)
-  stock Stock @relation(fields: [stockId], references: [id], onDelete: Restrict)
+  folio       Folio    @relation(fields: [folioId], references: [id], onDelete: Cascade)
 
-  @@unique([hargaId, stockId])
-  @@map("harga_stock")
+  @@map("folio_items")
+}
+
+model Invoice {
+  id            Int      @id @default(autoincrement())
+  invoiceNumber String   @unique @map("invoice_number")
+  folioId       Int      @map("folio_id")
+  totalAmount   Decimal  @db.Decimal(12, 2) @map("total_amount")
+  issuedAt      DateTime @default(now()) @map("issued_at")
+
+  folio         Folio    @relation(fields: [folioId], references: [id], onDelete: Restrict)
+
+  @@map("invoices")
+}
+
+// ==========================================
+// 8. PAYMENT MANAGEMENT
+// ==========================================
+
+model Payment {
+  id            Int      @id @default(autoincrement())
+  referenceId   String?  @unique @map("reference_id") // IDempotency key / ref
+  method        String   // CASH, TRANSFER, QRIS
+  amount        Decimal  @db.Decimal(12, 2)
+  status        String   @default("VERIFIED") // PENDING, SUBMITTED, VERIFIED, FAILED, VOIDED
+  userId        Int?     @map("received_by")
+  paidAt        DateTime @default(now()) @map("paid_at")
+  notes         String?
+
+  receiver      User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
+  allocations   PaymentAllocation[]
+  refunds       Refund[]
+
+  @@map("payments")
+}
+
+model PaymentAllocation {
+  id        Int     @id @default(autoincrement())
+  paymentId Int     @map("payment_id")
+  folioId   Int     @map("folio_id")
+  amount    Decimal @db.Decimal(12, 2)
+
+  payment   Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  folio     Folio   @relation(fields: [folioId], references: [id], onDelete: Cascade)
+
+  @@map("payment_allocations")
+}
+
+model Refund {
+  id        Int      @id @default(autoincrement())
+  paymentId Int      @map("payment_id")
+  amount    Decimal  @db.Decimal(12, 2)
+  reason    String
+  refundedAt DateTime @default(now()) @map("refunded_at")
+
+  payment   Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@map("refunds")
+}
+
+// ==========================================
+// 9. RESTAURANT MANAGEMENT
+// ==========================================
+
+model RestaurantCategory {
+  id    Int                  @id @default(autoincrement())
+  name  String               @unique
+  items RestaurantMenuItem[]
+
+  @@map("restaurant_categories")
+}
+
+model RestaurantMenuItem {
+  id         Int      @id @default(autoincrement())
+  categoryId Int      @map("category_id")
+  name       String
+  price      Decimal  @db.Decimal(12, 2)
+  isActive   Boolean  @default(true) @map("is_active")
+
+  category   RestaurantCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  orderItems RestaurantOrderItem[]
+
+  @@map("restaurant_menu_items")
+}
+
+model RestaurantOrder {
+  id          Int      @id @default(autoincrement())
+  roomNumber  String?  @map("room_number") // optional if charged to room
+  status      String   @default("OPEN") // OPEN, SUBMITTED, PREPARING, READY, SERVED, CANCELLED
+  totalAmount Decimal  @db.Decimal(12, 2) @map("total_amount")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  orderItems  RestaurantOrderItem[]
+
+  @@map("restaurant_orders")
+}
+
+model RestaurantOrderItem {
+  id          Int      @id @default(autoincrement())
+  orderId     Int      @map("order_id")
+  menuItemId  Int      @map("menu_item_id")
+  quantity    Int
+  unitPrice   Decimal  @db.Decimal(12, 2) @map("unit_price")
+  subtotal    Decimal  @db.Decimal(12, 2)
+
+  order       RestaurantOrder    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItem    RestaurantMenuItem @relation(fields: [menuItemId], references: [id], onDelete: Restrict)
+
+  @@map("restaurant_order_items")
+}
+
+// ==========================================
+// 10. LAUNDRY MANAGEMENT
+// ==========================================
+
+model LaundryService {
+  id       Int           @id @default(autoincrement())
+  name     String        @unique
+  price    Decimal       @db.Decimal(12, 2)
+  orders   LaundryOrderItem[]
+
+  @@map("laundry_services")
+}
+
+model LaundryOrder {
+  id          Int      @id @default(autoincrement())
+  roomNumber  String?  @map("room_number")
+  status      String   @default("RECEIVED") // RECEIVED, PROCESSING, READY, DELIVERED, CANCELLED
+  totalAmount Decimal  @db.Decimal(12, 2) @map("total_amount")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  orderItems  LaundryOrderItem[]
+
+  @@map("laundry_orders")
+}
+
+model LaundryOrderItem {
+  id        Int      @id @default(autoincrement())
+  orderId   Int      @map("order_id")
+  serviceId Int      @map("service_id")
+  quantity  Int
+  unitPrice Decimal  @db.Decimal(12, 2) @map("unit_price")
+  subtotal  Decimal  @db.Decimal(12, 2)
+
+  order     LaundryOrder   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  service   LaundryService @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+
+  @@map("laundry_order_items")
+}
+
+// ==========================================
+// 11. HOUSEKEEPING
+// ==========================================
+
+model HousekeepingTask {
+  id        Int                @id @default(autoincrement())
+  roomId    Int                @map("room_id")
+  status    HousekeepingStatus @default(DIRTY)
+  assignedTo String?           @map("assigned_to")
+  notes     String?
+  createdAt DateTime           @default(now()) @map("created_at")
+  updatedAt DateTime           @updatedAt @map("updated_at")
+
+  room      Room               @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@map("housekeeping_tasks")
+}
+
+// ==========================================
+// 12. AUDIT LOGS
+// ==========================================
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int?     @map("user_id")
+  action    String
+  entity    String
+  entityId  Int?     @map("entity_id")
+  details   String?
+  ipAddress String?  @map("ip_address")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([action, entity])
+  @@map("audit_logs")
 }
