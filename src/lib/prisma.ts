@@ -7,10 +7,7 @@ const globalForPrisma = globalThis as unknown as {
 
 let prisma: PrismaClient;
 
-if (process.env.NODE_ENV === 'production') {
-  const adapter = new PrismaNeon({ connectionString: process.env.DATABASE_URL_UNPOOLED });
-  prisma = new PrismaClient({ adapter });
-} else {
+if (true) {
   prisma =
     globalForPrisma.prisma ??
     new PrismaClient({
