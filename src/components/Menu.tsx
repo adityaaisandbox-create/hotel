@@ -12,6 +12,24 @@ const menuItems = [
         href: "/",
         visible: ["admin", "teacher", "student", "parent"],
       },
+      {
+        icon: "/class.png",
+        label: "Rooms",
+        href: "/list/rooms",
+        visible: ["admin", "teacher"],
+      },
+      {
+        icon: "/assignment.png",
+        label: "Reservations",
+        href: "/list/reservations",
+        visible: ["admin", "teacher"],
+      },
+      {
+        icon: "/teacher.png",
+        label: "Front Office",
+        href: "/list/front-office",
+        visible: ["admin", "teacher"],
+      },
 
       {
         icon: "/student.png",
