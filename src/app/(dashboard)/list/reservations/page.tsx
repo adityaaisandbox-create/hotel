@@ -7,9 +7,10 @@ import Image from "next/image";
 const ReservationListPage = async ({
   searchParams,
 }: {
-  searchParams: { [key: string]: string | undefined };
+  searchParams: Promise<{ [key: string]: string | undefined }>;
 }) => {
-  const query = searchParams.q;
+  const resolvedSearchParams = await searchParams;
+  const query = resolvedSearchParams.q;
 
   const reservations = await prisma.reservation.findMany({
     where: query

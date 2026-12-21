@@ -7,9 +7,10 @@ import Image from "next/image";
 const FrontOfficeListPage = async ({
   searchParams,
 }: {
-  searchParams: { [key: string]: string | undefined };
+  searchParams: Promise<{ [key: string]: string | undefined }>;
 }) => {
-  const query = searchParams.q;
+  const resolvedSearchParams = await searchParams;
+  const query = resolvedSearchParams.q;
 
   const stays = await prisma.stay.findMany({
     where: query

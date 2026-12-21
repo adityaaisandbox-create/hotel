@@ -18,9 +18,10 @@ type RoomListProps = {
 const RoomListPage = async ({
   searchParams,
 }: {
-  searchParams: { [key: string]: string | undefined };
+  searchParams: Promise<{ [key: string]: string | undefined }>;
 }) => {
-  const query = searchParams.q;
+  const resolvedSearchParams = await searchParams;
+  const query = resolvedSearchParams.q;
 
   const rooms = await prisma.room.findMany({
     where: query
