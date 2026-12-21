@@ -3,6 +3,7 @@ import TableSearch from "@/components/TableSearch";
 import Pagination from "@/components/Pagination";
 import { prisma } from "@/lib/prisma";
 import Image from "next/image";
+import RoomForm from "@/components/forms/RoomForm";
 
 type RoomListProps = {
   roomNumber: string;
@@ -36,6 +37,11 @@ const RoomListPage = async ({
       roomType: true,
     },
     orderBy: { roomNumber: "asc" },
+  });
+
+  const roomTypes = await prisma.roomType.findMany({
+    select: { id: true, name: true },
+    orderBy: { name: "asc" },
   });
 
   const columns = [
@@ -93,6 +99,7 @@ const RoomListPage = async ({
         <div className="flex flex-col md:flex-row items-center gap-4 w-full md:w-auto">
           <TableSearch />
           <div className="flex items-center gap-4 self-end">
+            <RoomForm roomTypes={roomTypes} />
             <button className="w-8 h-8 flex items-center justify-center rounded-full bg-lamaYellow">
               <Image src="/filter.png" alt="" width={14} height={14} />
             </button>
