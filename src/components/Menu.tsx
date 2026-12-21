@@ -12,36 +12,7 @@ const menuItems = [
         href: "/",
         visible: ["admin", "teacher", "student", "parent"],
       },
-      {
-        icon: "/teacher.png",
-        label: "Penjualan",
-        href: "/list/penjualan",
-        visible: ["admin", "teacher"],
-      },
-      {
-        icon: "/finance.png",
-        label: "Manajemen Stok",
-        href: "/list/stock-movement",
-        visible: ["admin", "teacher"],
-      },
-      {
-        icon: "/package.png",
-        label: "Manajemen Produk",
-        href: "/list/produk",
-        visible: ["admin", "teacher"],
-      },
-      {
-        icon: "/book.png",
-        label: "Manual",
-        href: "/list/manual",
-        visible: ["admin", "teacher"],
-      },
-      {
-        icon: "/finance.png",
-        label: "Shift & Rekap",
-        href: "/list/shifts",
-        visible: ["admin"],
-      },
+
       {
         icon: "/student.png",
         label: "Students",
